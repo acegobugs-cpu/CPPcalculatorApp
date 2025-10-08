@@ -11,9 +11,10 @@ MainWindow::MainWindow(QWidget *parent)
 {
     display = new QLineEdit("0");
     display->setReadOnly(true);
-    display->setAlignment(Qt::AlignRight);
+    display->setAlignment(Qt::AlignLeft);
     display->setMaxLength(25);
     display->setMinimumHeight(50);
+
     
     QGridLayout *mainLayout = new QGridLayout;
     mainLayout->setSizeConstraint(QLayout::SetFixedSize);
@@ -21,12 +22,13 @@ MainWindow::MainWindow(QWidget *parent)
     
     // Create button rows
     QStringList buttonRows = {
-        "MC,MR,⌫,CE,C",
+        // "abc,<-,|v,->,⌫",
+        "MC,MR,CE,C,⌫",
         "sin,cos,tan,π,e",
         "7,8,9,/,√",
         "4,5,6,*,x²",
         "1,2,3,-,x^y",
-        "0,.,=,+,"
+        "=,0,.,+,logX"
     };
 
    for (int row = 0; row < buttonRows.size(); ++row) {
@@ -56,11 +58,11 @@ MainWindow::MainWindow(QWidget *parent)
             } else if (text == "π" || text == "e" || 
                        text == "sin" || text == "cos" || 
                        text == "tan" || text == "√" || 
-                       text == "x²" || text == "x^y") {
+                       text == "x²" || text == "x^y" || text == "logX") {
                 connect(button, &QPushButton::clicked, this, &MainWindow::functionClicked);
             } else {
                 // Digits and operators
-                if (text >= "0" && text <= "9" || text == "00") {
+                if ((text >= "0" && text <= "9") || text == "00") {
                     connect(button, &QPushButton::clicked, this, &MainWindow::digitClicked);
                 } else {
                     connect(button, &QPushButton::clicked, this, &MainWindow::operatorClicked);
@@ -68,17 +70,38 @@ MainWindow::MainWindow(QWidget *parent)
             }
             
             // Add to layout with column span for = button
-            int colSpan = (text == "=") ? 2 : 1;
-            mainLayout->addWidget(button, row + 1, col, 1, colSpan);
+            mainLayout->addWidget(button, row + 1, col, 1, 1);
             
-            // Skip next column for = button
-            if (text == "=") col++;
         }
     }
 }
+
+    QGridLayout *containerLayout = new QGridLayout;
+    containerLayout->addLayout(mainLayout, 0, 0);
+
+
+    QWidget *container = new QWidget;
+    container->setLayout(containerLayout);
+    container->setFixedSize(370, 400); // Adjust size as needed
+
+
+    QHBoxLayout *centerLayout = new QHBoxLayout;
+    centerLayout->addStretch();          // left empty space
+    centerLayout->addWidget(container); // your grid with display + buttons
+    centerLayout->addStretch();          // right empty space
+
+    // 2️⃣ Vertical centering
+    QVBoxLayout *wrapperLayout = new QVBoxLayout;
+    wrapperLayout->addStretch();         // top empty space
+    wrapperLayout->addLayout(centerLayout); // horizontally centered grid
+    wrapperLayout->addStretch();         // bottom empty space
+
+    // 3️⃣ Set central widget
     QWidget *centralWidget = new QWidget(this);
-    centralWidget->setLayout(mainLayout);
+    centralWidget->setLayout(wrapperLayout);
     setCentralWidget(centralWidget);
+
+
 }
 
 MainWindow::~MainWindow() {}
@@ -144,6 +167,14 @@ void MainWindow::functionClicked() {
     else if (function == "x²") result = value * value;
     else if (function == "π") result = M_PI;
     else if (function == "e") result = M_E;
+    else if (function == "logX") {
+        if (value <= 0) {
+            display->setText("Error: Log");
+            waitingForOperand = true;
+            return;
+        }
+        result = log10(value);
+    }
     else if (function == "x^y") {
         // Handled as operator
         operatorClicked();
