@@ -7,6 +7,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QButtonGroup>
+#include <QStackedWidget>
 #include <cmath>
 
 MainWindow::MainWindow(QWidget *parent)
@@ -34,6 +35,7 @@ MainWindow::MainWindow(QWidget *parent)
             "QPushButton:checked { background-color: #4CAF50; color: white; }"
         );
     }
+
 
     // Group them for exclusivity
     QButtonGroup *modeGroup = new QButtonGroup(this);
@@ -68,38 +70,83 @@ MainWindow::MainWindow(QWidget *parent)
         mainLayout->addWidget(btn, 1, i);
     }
 
-    // ===== BUTTON GRID =====
-    QStringList buttonRows = {
-        "sin,cos,tan,π,e",
-        "7,8,9,/,√",
-        "4,5,6,*,x²",
-        "1,2,3,-,x^y",
-        "=,0,.,+,logX"
-    };
+    // --- STACKED WIDGET for modes ---
+    QStackedWidget *modeStack = new QStackedWidget(this);
 
-    for (int r = 0; r < buttonRows.size(); ++r) {
-        QStringList row = buttonRows[r].split(",");
-        for (int c = 0; c < row.size(); ++c) {
-            QString text = row[c];
-            QPushButton *btn = new QPushButton(text);
+    // ========== SCIENTIFIC MODE ==========
+    QWidget *scientificPage = new QWidget;
+    QGridLayout *scientificLayout = new QGridLayout(scientificPage);
+    QStringList sciButtons = {"sin,cos,tan,π,e", "7,8,9,/,√", "4,5,6,*,x²", "1,2,3,-,x^y", "=,0,.,+,logX"};
+    for (int row = 0; row < sciButtons.size(); ++row) {
+        QStringList buttons = sciButtons[row].split(",");
+        for (int col = 0; col < buttons.size(); ++col) {
+            QPushButton *btn = new QPushButton(buttons[col]);
             btn->setMinimumSize(50, 50);
-
-            if (text == "=") connect(btn, &QPushButton::clicked, this, &MainWindow::equalClicked);
-            else if (text == ".") connect(btn, &QPushButton::clicked, this, &MainWindow::pointClicked);
-            else if (text == "π" || text == "e" || text == "sin" || text == "cos" ||
-                     text == "tan" || text == "√" || text == "x²" || text == "x^y" || text == "logX")
-                connect(btn, &QPushButton::clicked, this, &MainWindow::functionClicked);
-            else if (text >= "0" && text <= "9")
-                connect(btn, &QPushButton::clicked, this, &MainWindow::digitClicked);
-            else
-                connect(btn, &QPushButton::clicked, this, &MainWindow::operatorClicked);
-
-            mainLayout->addWidget(btn, r + 3, c);
+            scientificLayout->addWidget(btn, row, col);
         }
     }
+    modeStack->addWidget(scientificPage);
+
+    // ========== TRIGONOMETRY MODE ==========
+    QWidget *trigPage = new QWidget;
+    QGridLayout *trigLayout = new QGridLayout(trigPage);
+    QStringList trigButtons = {"asin,acos,atan,sinh,cosh,tanh", "7,8,9,/,√", "4,5,6,*,x²", "1,2,3,-,x^y", "=,0,.,+,logX"};
+    for (int row = 0; row < trigButtons.size(); ++row) {
+        QStringList buttons = trigButtons[row].split(",");
+        for (int col = 0; col < buttons.size(); ++col) {
+            QPushButton *btn = new QPushButton(buttons[col]);
+            btn->setMinimumSize(50, 50);
+            trigLayout->addWidget(btn, row, col);
+        }
+    }
+    modeStack->addWidget(trigPage);
+
+    // ========== FUNCTION MODE ==========
+    QWidget *funcPage = new QWidget;
+    QGridLayout *funcLayout = new QGridLayout(funcPage);
+    QStringList funcButtons = {"asin,acos,atan,sinh,cosh,tanh", "7,8,9,/,√", "4,5,6,*,x²", "1,2,3,-,x^y", "=,0,.,+,logX"};
+    for (int row = 0; row < funcButtons.size(); ++row) {
+        QStringList buttons = funcButtons[row].split(",");
+        for (int col = 0; col < buttons.size(); ++col) {
+            QPushButton *btn = new QPushButton(buttons[col]);
+            btn->setMinimumSize(50, 50);
+            funcLayout->addWidget(btn, row, col);
+        }
+    }
+    modeStack->addWidget(funcPage);
+
+    // ========== CALCULUS MODE ==========
+    QWidget *calcPage = new QWidget;
+    QGridLayout *calcLayout = new QGridLayout(calcPage);
+    QStringList calcButtons = {"asin,acos,atan,sinh,cosh,tanh", "7,8,9,/,√", "4,5,6,*,x²", "1,2,3,-,x^y", "=,0,.,+,logX"};
+    for (int row = 0; row < calcButtons.size(); ++row) {
+        QStringList buttons = calcButtons[row].split(",");
+        for (int col = 0; col < buttons.size(); ++col) {
+            QPushButton *btn = new QPushButton(buttons[col]);
+            btn->setMinimumSize(50, 50);
+            calcLayout->addWidget(btn, row, col);
+        }
+    }
+    modeStack->addWidget(calcPage);
+
+    modeStack->setCurrentIndex(0); // Start with Scientific mode
+    
+    connect(scientificMode, &QPushButton::clicked, [=]() {
+        modeStack->setCurrentIndex(0);
+    });
+    connect(trigMode, &QPushButton::clicked, [=]() {
+        modeStack->setCurrentIndex(1);
+    });
+    connect(funcMode, &QPushButton::clicked, [=]() {
+        modeStack->setCurrentIndex(2);
+    });
+    connect(calcMode, &QPushButton::clicked, [=]() {
+        modeStack->setCurrentIndex(3);
+    });
 
     // ===== MODE BAR ON TOP =====
     mainLayout->addLayout(modeLayout, 2, 0, 1, 5);
+    mainLayout->addWidget(modeStack, 3, 0, 1, 5);
 
     // ===== CENTERING =====
     QWidget *container = new QWidget;
