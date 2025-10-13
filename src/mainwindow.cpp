@@ -1,29 +1,75 @@
 #include "headers/mainwindow.h"
 #include <QLineEdit>
+#include <QRadioButton>
 #include <QPushButton>
 #include <QGridLayout>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QWidget>
-#include <cmath>
 #include <QButtonGroup>
+#include <cmath>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), resultSoFar(0.0), waitingForOperand(true), memory(0.0)
 {
+    // ===== DISPLAY =====
     display = new QLineEdit("0");
     display->setReadOnly(true);
     display->setAlignment(Qt::AlignLeft);
     display->setMaxLength(25);
     display->setMinimumHeight(50);
 
-    
+    // ===== MODE BUTTONS (Radio-like PushButtons) =====
+    QPushButton *scientificMode = new QPushButton("Scientific");
+    QPushButton *trigMode = new QPushButton("Trigonometry");
+    QPushButton *funcMode = new QPushButton("Functions");
+    QPushButton *calcMode = new QPushButton("Calculus");
+
+    // Make them act like radio buttons
+    for (auto btn : {scientificMode, trigMode, funcMode, calcMode}) {
+        btn->setCheckable(true);
+        btn->setMinimumWidth(80);
+        btn->setStyleSheet(
+            "QPushButton { padding: 6px; border: 1px solid #ccc; border-radius: 4px; }"
+            "QPushButton:checked { background-color: #4CAF50; color: white; }"
+        );
+    }
+
+    // Group them for exclusivity
+    QButtonGroup *modeGroup = new QButtonGroup(this);
+    modeGroup->setExclusive(true);
+    for (auto btn : {scientificMode, trigMode, funcMode, calcMode})
+        modeGroup->addButton(btn);
+    scientificMode->setChecked(true); // Default mode
+
+    // Layout for mode buttons
+    QHBoxLayout *modeLayout = new QHBoxLayout;
+    for (auto btn : {scientificMode, trigMode, funcMode, calcMode}) {
+        modeLayout->addWidget(btn);
+    }
+
+
+    // ===== HEADER BUTTONS =====
+    QStringList headerButtons = {"◷", "←", "→", "⏎", "⌫"};
+
     QGridLayout *mainLayout = new QGridLayout;
-    mainLayout->setSizeConstraint(QLayout::SetFixedSize);
     mainLayout->addWidget(display, 0, 0, 1, 5);
-    
-    // Create button rows
+    for (int i = 0; i < headerButtons.size(); ++i) {
+        QString text = headerButtons[i];
+        QPushButton *btn = new QPushButton(text);
+        btn->setMinimumSize(50, 50);
+
+        if (text == "⏎") connect(btn, &QPushButton::clicked, this, &MainWindow::equalClicked);
+        else if (text == "⌫") connect(btn, &QPushButton::clicked, this, &MainWindow::backspaceClicked);
+        else if (text == "◷") connect(btn, &QPushButton::clicked, this, &MainWindow::clearClicked);
+        else if (text == "←") connect(btn, &QPushButton::clicked, this, &MainWindow::memoryStoreClicked);
+        else if (text == "→") connect(btn, &QPushButton::clicked, this, &MainWindow::memoryRecallClicked);
+
+        mainLayout->addWidget(btn, 1, i);
+    }
+
+    // ===== BUTTON GRID =====
     QStringList buttonRows = {
-        // "abc,<-,|v,->,⌫",
-        "MC,MR,CE,C,⌫",
         "sin,cos,tan,π,e",
         "7,8,9,/,√",
         "4,5,6,*,x²",
@@ -31,199 +77,121 @@ MainWindow::MainWindow(QWidget *parent)
         "=,0,.,+,logX"
     };
 
-   for (int row = 0; row < buttonRows.size(); ++row) {
-    QStringList buttons = buttonRows[row].split(",");
-    for (int col = 0; col < buttons.size(); ++col) {
-        if (!buttons[col].isEmpty()) {
-            QString text = buttons[col];
-            QPushButton *button = new QPushButton(text);
-            button->setMinimumSize(50, 50);
+    for (int r = 0; r < buttonRows.size(); ++r) {
+        QStringList row = buttonRows[r].split(",");
+        for (int c = 0; c < row.size(); ++c) {
+            QString text = row[c];
+            QPushButton *btn = new QPushButton(text);
+            btn->setMinimumSize(50, 50);
 
-            // Connect the button to the appropriate slot
-            if (text == "=") {
-                connect(button, &QPushButton::clicked, this, &MainWindow::equalClicked);
-            } else if (text == "C" || text == "CE") {
-                connect(button, &QPushButton::clicked, this, &MainWindow::clearClicked);
-            } else if (text == "⌫") {
-                connect(button, &QPushButton::clicked, this, &MainWindow::backspaceClicked);
-            } else if (text == ".") {
-                connect(button, &QPushButton::clicked, this, &MainWindow::pointClicked);
-            } else if (text == "MC" || text == "MR") {
-                // Fixed connection with if/else
-                if (text == "MC") {
-                    connect(button, &QPushButton::clicked, this, &MainWindow::memoryStoreClicked);
-                } else {
-                    connect(button, &QPushButton::clicked, this, &MainWindow::memoryRecallClicked);
-                }
-            } else if (text == "π" || text == "e" || 
-                       text == "sin" || text == "cos" || 
-                       text == "tan" || text == "√" || 
-                       text == "x²" || text == "x^y" || text == "logX") {
-                connect(button, &QPushButton::clicked, this, &MainWindow::functionClicked);
-            } else {
-                // Digits and operators
-                if ((text >= "0" && text <= "9") || text == "00") {
-                    connect(button, &QPushButton::clicked, this, &MainWindow::digitClicked);
-                } else {
-                    connect(button, &QPushButton::clicked, this, &MainWindow::operatorClicked);
-                }
-            }
-            
-            // Add to layout with column span for = button
-            mainLayout->addWidget(button, row + 1, col, 1, 1);
-            
+            if (text == "=") connect(btn, &QPushButton::clicked, this, &MainWindow::equalClicked);
+            else if (text == ".") connect(btn, &QPushButton::clicked, this, &MainWindow::pointClicked);
+            else if (text == "π" || text == "e" || text == "sin" || text == "cos" ||
+                     text == "tan" || text == "√" || text == "x²" || text == "x^y" || text == "logX")
+                connect(btn, &QPushButton::clicked, this, &MainWindow::functionClicked);
+            else if (text >= "0" && text <= "9")
+                connect(btn, &QPushButton::clicked, this, &MainWindow::digitClicked);
+            else
+                connect(btn, &QPushButton::clicked, this, &MainWindow::operatorClicked);
+
+            mainLayout->addWidget(btn, r + 3, c);
         }
     }
-}
 
-    QGridLayout *containerLayout = new QGridLayout;
-    containerLayout->addLayout(mainLayout, 0, 0);
+    // ===== MODE BAR ON TOP =====
+    mainLayout->addLayout(modeLayout, 2, 0, 1, 5);
 
-
+    // ===== CENTERING =====
     QWidget *container = new QWidget;
-    container->setLayout(containerLayout);
-    container->setFixedSize(370, 400); // Adjust size as needed
-
+    container->setLayout(mainLayout);
+    container->setFixedSize(370, 400);
 
     QHBoxLayout *centerLayout = new QHBoxLayout;
-    centerLayout->addStretch();          // left empty space
-    centerLayout->addWidget(container); // your grid with display + buttons
-    centerLayout->addStretch();          // right empty space
+    centerLayout->addStretch();
+    centerLayout->addWidget(container);
+    centerLayout->addStretch();
 
-    // 2️⃣ Vertical centering
     QVBoxLayout *wrapperLayout = new QVBoxLayout;
-    wrapperLayout->addStretch();         // top empty space
-    wrapperLayout->addLayout(centerLayout); // horizontally centered grid
-    wrapperLayout->addStretch();         // bottom empty space
+    wrapperLayout->addStretch();
+    wrapperLayout->addLayout(centerLayout);
+    wrapperLayout->addStretch();
 
-    // 3️⃣ Set central widget
     QWidget *centralWidget = new QWidget(this);
     centralWidget->setLayout(wrapperLayout);
     setCentralWidget(centralWidget);
-
-
 }
 
 MainWindow::~MainWindow() {}
 
-QPushButton *MainWindow::createButton(const QString &text, const char *member) {
-    QPushButton *button = new QPushButton(text);
-    button->setMinimumSize(50, 50);
-    connect(button, SIGNAL(clicked()), this, member);
-    return button;
-}
-
+// ===== LOGIC =====
 void MainWindow::digitClicked() {
-    QPushButton *clickedButton = qobject_cast<QPushButton *>(sender());
-    QString digitValue = clickedButton->text();
-    
+    auto btn = qobject_cast<QPushButton *>(sender());
+    QString val = btn->text();
+
     if (waitingForOperand) {
         display->clear();
         waitingForOperand = false;
     }
-    
-    // Handle special buttons
-    if (digitValue == "00") {
-        if (display->text() != "0") {
-            display->setText(display->text() + "00");
-        }
-    } 
-    // Handle normal digits
-    else {
-        if (display->text() == "0" && digitValue != "00") {
-            display->setText(digitValue);
-        } else {
-            display->setText(display->text() + digitValue);
-        }
-    }
+
+    display->setText(display->text() == "0" ? val : display->text() + val);
 }
 
 void MainWindow::operatorClicked() {
-    QPushButton *clickedButton = qobject_cast<QPushButton *>(sender());
-    QString clickedOperator = clickedButton->text();
+    auto btn = qobject_cast<QPushButton *>(sender());
+    QString op = btn->text();
     double operand = display->text().toDouble();
-    
-    if (!pendingOperator.isEmpty()) {
-        calculate();
-        display->setText(QString::number(resultSoFar));
-    } else {
-        resultSoFar = operand;
-    }
-    
-    pendingOperator = clickedOperator;
+
+    if (!pendingOperator.isEmpty()) calculate();
+    else resultSoFar = operand;
+
+    pendingOperator = op;
     waitingForOperand = true;
 }
 
 void MainWindow::functionClicked() {
-    QPushButton *clickedButton = qobject_cast<QPushButton *>(sender());
-    QString function = clickedButton->text();
-    double value = display->text().toDouble();
-    double result = 0.0;
-    
-    if (function == "sin") result = sin(value * M_PI / 180.0);
-    else if (function == "cos") result = cos(value * M_PI / 180.0);
-    else if (function == "tan") result = tan(value * M_PI / 180.0);
-    else if (function == "√") result = sqrt(value);
-    else if (function == "x²") result = value * value;
-    else if (function == "π") result = M_PI;
-    else if (function == "e") result = M_E;
-    else if (function == "logX") {
-        if (value <= 0) {
-            display->setText("Error: Log");
-            waitingForOperand = true;
-            return;
-        }
-        result = log10(value);
+    auto btn = qobject_cast<QPushButton *>(sender());
+    QString func = btn->text();
+    double val = display->text().toDouble();
+    double res = 0.0;
+
+    if (func == "sin") res = sin(val * M_PI / 180);
+    else if (func == "cos") res = cos(val * M_PI / 180);
+    else if (func == "tan") res = tan(val * M_PI / 180);
+    else if (func == "√") res = sqrt(val);
+    else if (func == "x²") res = val * val;
+    else if (func == "π") res = M_PI;
+    else if (func == "e") res = M_E;
+    else if (func == "logX") {
+        if (val <= 0) { display->setText("Error: Log"); waitingForOperand = true; return; }
+        res = log10(val);
     }
-    else if (function == "x^y") {
-        // Handled as operator
-        operatorClicked();
-        return;
-    }
-    
-    display->setText(QString::number(result));
+
+    display->setText(QString::number(res));
     waitingForOperand = true;
 }
 
 void MainWindow::pointClicked() {
-    if (waitingForOperand) {
-        display->setText("0.");
-    } else if (!display->text().contains('.')) {
-        display->setText(display->text() + ".");
-    }
+    if (waitingForOperand) display->setText("0.");
+    else if (!display->text().contains('.')) display->setText(display->text() + ".");
     waitingForOperand = false;
 }
 
 void MainWindow::backspaceClicked() {
     QString text = display->text();
-    if (text.length() > 0) {
-        text.chop(1);
-        if (text.isEmpty()) {
-            text = "0";
-            waitingForOperand = true;
-        }
-        display->setText(text);
-    }
+    text.chop(1);
+    if (text.isEmpty()) { text = "0"; waitingForOperand = true; }
+    display->setText(text);
 }
 
 void MainWindow::clearClicked() {
-    QPushButton *clickedButton = qobject_cast<QPushButton *>(sender());
-    if (clickedButton->text() == "C") {
-        resultSoFar = 0.0;
-        pendingOperator.clear();
-    }
+    resultSoFar = 0.0;
+    pendingOperator.clear();
     display->setText("0");
     waitingForOperand = true;
 }
 
-void MainWindow::memoryStoreClicked() {
-    memory = display->text().toDouble();
-}
-
-void MainWindow::memoryRecallClicked() {
-    display->setText(QString::number(memory));
-    waitingForOperand = true;
-}
+void MainWindow::memoryStoreClicked() { memory = display->text().toDouble(); }
+void MainWindow::memoryRecallClicked() { display->setText(QString::number(memory)); waitingForOperand = true; }
 
 void MainWindow::equalClicked() {
     calculate();
@@ -233,24 +201,15 @@ void MainWindow::equalClicked() {
 
 void MainWindow::calculate() {
     double operand = display->text().toDouble();
-    
-    if (pendingOperator == "+") {
-        resultSoFar += operand;
-    } else if (pendingOperator == "-") {
-        resultSoFar -= operand;
-    } else if (pendingOperator == "*") {
-        resultSoFar *= operand;
-    } else if (pendingOperator == "/") {
-        if (operand == 0.0) {
-            display->setText("Error: Div by 0");
-            return;
-        }
+
+    if (pendingOperator == "+") resultSoFar += operand;
+    else if (pendingOperator == "-") resultSoFar -= operand;
+    else if (pendingOperator == "*") resultSoFar *= operand;
+    else if (pendingOperator == "/") {
+        if (operand == 0.0) { display->setText("Error: Div by 0"); return; }
         resultSoFar /= operand;
-    } else if (pendingOperator == "x^y") {
-        resultSoFar = pow(resultSoFar, operand);
-    } else {
-        resultSoFar = operand;
-    }
-    
+    } else if (pendingOperator == "x^y") resultSoFar = pow(resultSoFar, operand);
+    else resultSoFar = operand;
+
     display->setText(QString::number(resultSoFar));
 }
